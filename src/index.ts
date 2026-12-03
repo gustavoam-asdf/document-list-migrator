@@ -127,11 +127,10 @@ async function main(): Promise<Outcome> {
 			warn,
 		})
 
-		// `lastUpdateAt` es la fecha de los datos que muestra el api: sin cambios, no se toca.
-		if (sync.kind === "applied" || sync.resumedSnapshotId !== null) {
-			const updateState: UpdateDataState = { isUpdating: false, lastUpdateAt: new Date() }
-			await redis.set(stateKey, JSON.stringify(updateState))
-		}
+		// `lastUpdateAt` es la `fecha_actualizacion` que muestra el api: "verificado contra
+		// SUNAT al". Sin publicación nueva igual se avanza: los datos siguen al día.
+		const updateState: UpdateDataState = { isUpdating: false, lastUpdateAt: new Date() }
+		await redis.set(stateKey, JSON.stringify(updateState))
 
 		await fs.rm(snapshotWorkDir, { recursive: true, force: true })
 		await fs.rm(baselineWorkDir, { recursive: true, force: true })
