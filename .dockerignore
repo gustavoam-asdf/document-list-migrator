@@ -38,3 +38,6 @@ LICENSE
 README.md
 
 files/
+# Port en Rust: imagen propia (rust/Dockerfile)
+rust
+files

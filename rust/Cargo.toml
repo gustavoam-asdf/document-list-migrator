@@ -1,0 +1,38 @@
+[package]
+name = "document-list-migrator"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "=1.0.105"
+aws-config = { version = "=1.14.0", features = ["behavior-version-latest"] }
+aws-sdk-s3 = { version = "=1.165.0", features = ["behavior-version-latest"] }
+bytes = "=1.12.2"
+chrono = "=0.4.46"
+deadpool-postgres = { version = "=0.15.0", default-features = false, features = ["rt_tokio_1"] }
+memchr = "=2.8.4"
+futures-util = { version = "=0.3.34", features = ["sink"] }
+redis = { version = "=1.8.5", default-features = false, features = ["tokio-comp", "tokio-rustls-comp", "tls-rustls-webpki-roots"] }
+regex = "=1.13.2"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "stream"] }
+rustls = { version = "=0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+thiserror = "=2.0.21"
+tokio = { version = "=1.54.2", features = ["rt-multi-thread", "macros", "signal", "fs", "io-util", "time", "sync", "process"] }
+tokio-postgres = { version = "=0.7.19", features = ["with-chrono-0_4"] }
+tokio-postgres-rustls = { version = "=0.14.0", default-features = false }
+unicode-normalization = "=0.1.26"
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
