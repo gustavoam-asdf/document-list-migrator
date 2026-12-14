@@ -41,6 +41,15 @@ describe("parseRucLine", () => {
 		})
 	})
 
+	test("razón social repetida en forma completa y abreviada: queda la completa", () => {
+		const result = parseRucLine(padronLine("20123456789", "PLASTICOS REY SOCIEDAD ANONIMA CERRADA - PLASTICOS REY S.A.C."))
+
+		expect(result).toMatchObject({
+			kind: "row",
+			row: expect.stringMatching(/^20123456789\tPLASTICOS REY SOCIEDAD ANONIMA CERRADA\tACTIVO\t/),
+		})
+	})
+
 	test("rechaza filas sin razón social", () => {
 		expect(parseRucLine("20123456789|-|ACTIVO|HABIDO|")).toEqual({ kind: "reject", reason: "empty razonSocial" })
 	})

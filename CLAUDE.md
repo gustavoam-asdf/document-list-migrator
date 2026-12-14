@@ -78,6 +78,7 @@ These are business rules; don't "simplify" them without understanding the source
 - The file is latin1, not UTF-8.
 - `parseRucLine` collapses whitespace, escapes backslashes to `\\`, collapses `|-+` to `|`, strips trailing pipes, then turns `\\|` back into `-`. This preserves literal `-` inside a field while treating a dash-only field as empty.
 - RUCs starting with `10` (natural persons) get every address column as `\N`. The DNI is `ruc.slice(2, -1)`.
+- `collapseRepeatedRazonSocial`: `X SOCIEDAD ANONIMA CERRADA - X S.A.C.` → `X SOCIEDAD ANONIMA CERRADA` (keeps the longer, complete half). Only when both halves are the same name once the legal form (SA/SAC/SAA/SRL/EIRL), accents and punctuation are normalized; `X S.A.C. - SIGLA` and dashes inside the name stay. ~45k rows in the Dec 2026 padrón.
 - The header (first line starting with `RUC`) is skipped once, and `|ANULACION - ERROR SU|` rows are dropped.
 - `escapeCopyField` escapes exactly what `COPY TO` emits (`\\ \t \n \r \b \f \v`): the diff compares snapshot rows against DB dumps byte for byte.
 

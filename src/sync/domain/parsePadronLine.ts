@@ -1,4 +1,5 @@
 import { escapeCopyField } from "../../copy/escapeCopyField"
+import { collapseRepeatedRazonSocial } from "./collapseRepeatedRazonSocial"
 
 export type ParseResult =
 	| { kind: "row"; row: string }
@@ -101,7 +102,7 @@ export function parseRucLine(line: string): ParseResult {
 
 	const row = [
 		escapeCopyField(ruc),
-		escapeCopyField(razonSocial),
+		escapeCopyField(collapseRepeatedRazonSocial(razonSocial)),
 		escapeCopyField(estado),
 		escapeCopyField(condicionDomicilio ?? "NO HABIDO"),
 		addr(tipoVia),
