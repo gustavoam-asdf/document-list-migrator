@@ -13,6 +13,13 @@ One-shot **ECS Fargate scheduled job**, **every 12 hours** (SUNAT publishes once
 
 **Data volume**: zip ~380 MB, ~1.5 GB uncompressed, ~18M rows. Everything must stream: never read a whole file into memory or accumulate a table's worth of rows.
 
+## Rust port (`rust/`): production since 1.5.0
+
+Prod runs the Rust port (`rust/Dockerfile`, Fargate 0.5 vCPU / 1 GB). It has the same flow, `migrator` schema, S3 layout and log contract, and byte-identical snapshots. The Bun code in `src/` is the 1.4.x line, kept for reference and rollback (image 1.4.6, 2 vCPU / 4 GB).
+- Commands in `rust/`: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt`.
+- Sorting happens in process (`KeySorter`: sorted runs plus a k-way merge), so there is no external `sort`. `MIGRATOR_SORT_BUFFER` is per sort, default 256M; dni and ruc sort at the same time. `MIGRATOR_SORT_PARALLEL` is ignored.
+- Peak anonymous memory is ~0.71 GB.
+
 ## Runtime & package manager
 
 **Bun** project. Use `bun`/`bunx`, never `npm`/`pnpm`. The image needs the system `unzip`, `sort` (coreutils), `curl` and `psql` (postgresql-client) binaries.
@@ -40,7 +47,7 @@ There is no lint configuration.
 1. Ping the DB, take a session advisory lock (a second concurrent run exits 0), refresh Ubigeo if due, check that the persona tables have their PK (`ON CONFLICT` needs it).
 2. If `migrator.sync_state` has an unfinished target, **resume it first**: re-diff the same inputs (deterministic) and skip the `migrator.sync_progress` count per stream.
 3. `HEAD` the zip (curl, no body) and compare its `ETag` with the `sourceTag` in the applied snapshot's manifest. Same publication → stop (`status: skipped`, `reason: source-unchanged`): no download, no DB writes; Redis `lastUpdateAt` still advances (step 7). No ETag, HEAD failure, old manifest without `sourceTag`, unfinished state or `MIGRATOR_FORCE_DATABASE_BASELINE=true` → full run.
-4. Download the padrón and write `dni.tsv` / `ruc.tsv` in COPY-text format, sorted by key. SUNAT usually ships it sorted by RUC; if not, external `sort` (`LC_ALL=C`).
+4. Download the padrón and write `dni.tsv` / `ruc.tsv` in COPY-text format, sorted by key. SUNAT does not ship it sorted (Dec 2026: 8.2M out-of-order lines out of 18.6M), so it is always sorted: external `sort` (`LC_ALL=C`) in Bun, in process in Rust.
 5. Upload the snapshot to S3 (`<prefix>/<id>/{dni,ruc}.tsv` + `manifest.json` with `sourceTag`, written last = complete).
 6. Pick the baseline: the last applied snapshot in S3; otherwise (first run, missing snapshot, unknown state, `MIGRATOR_FORCE_DATABASE_BASELINE=true`) a dump of the DB. The dump is done by `psql \copy` (subprocess, constant memory) over physical block ranges (`ctid`, TID Range Scan, Postgres 14+; `MIGRATOR_BASELINE_PAGE_BLOCKS`), which gives sequential reads. Paging by PK caused random reads and hit the RDS IOPS ceiling. Reads are capped by `MIGRATOR_BASELINE_MAX_ROWS_PER_SEC`, and the container sorts the output.
 7. Diff and apply dni and ruc in parallel, then `complete` (applied = target), prune S3 down to the current snapshot plus the previous one, and set Redis `document-list:update-data-state` = `{isUpdating:false,lastUpdateAt}`. `isUpdating:true` is never written anymore. Every successful run (applied or `source-unchanged`) writes it: the api publishes it as `fecha_actualizacion` ("verified against SUNAT as of"), because a row's `"updatedAt"` only moves when that row changes.
